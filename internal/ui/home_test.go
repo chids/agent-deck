@@ -106,6 +106,79 @@ func TestHomeView(t *testing.T) {
 	}
 }
 
+func TestHomeNavigation_WrapsAroundWithArrowKeys(t *testing.T) {
+	home := newHomeWithFlatItems(t, 3)
+	if len(home.flatItems) < 2 {
+		t.Fatalf("need at least 2 flatItems, got %d", len(home.flatItems))
+	}
+	last := len(home.flatItems) - 1
+
+	cases := []struct {
+		name     string
+		start    int
+		key      tea.KeyMsg
+		expected int
+	}{
+		{"down wraps from last to first", last, tea.KeyMsg{Type: tea.KeyDown}, 0},
+		{"j wraps from last to first", last, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}}, 0},
+		{"up wraps from first to last", 0, tea.KeyMsg{Type: tea.KeyUp}, last},
+		{"k wraps from first to last", 0, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}}, last},
+		{"down advances normally", 0, tea.KeyMsg{Type: tea.KeyDown}, 1},
+		{"up retreats normally", 1, tea.KeyMsg{Type: tea.KeyUp}, 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			home.cursor = tc.start
+			home.Update(tc.key)
+			if home.cursor != tc.expected {
+				t.Fatalf("cursor = %d, want %d (flatItems=%d)", home.cursor, tc.expected, len(home.flatItems))
+			}
+		})
+	}
+}
+
+func TestHomeNavigation_EmptyListIsNoOp(t *testing.T) {
+	home := newHomeWithFlatItems(t, 0)
+	home.cursor = 0
+
+	for _, key := range []tea.KeyMsg{
+		{Type: tea.KeyDown},
+		{Type: tea.KeyUp},
+		{Type: tea.KeyRunes, Runes: []rune{'j'}},
+		{Type: tea.KeyRunes, Runes: []rune{'k'}},
+	} {
+		home.Update(key)
+		if home.cursor != 0 {
+			t.Fatalf("cursor = %d on empty list, want 0", home.cursor)
+		}
+	}
+}
+
+func newHomeWithFlatItems(t *testing.T, count int) *Home {
+	t.Helper()
+	home := NewHome()
+	home.width = 200
+	home.height = 55
+	home.initialLoading = false
+
+	instances := make([]*session.Instance, count)
+	for i := 0; i < count; i++ {
+		name := fmt.Sprintf("sess-%d", i)
+		inst := session.NewInstanceWithTool(name, filepath.Join(t.TempDir(), name), "claude")
+		inst.GroupPath = "wrap-test"
+		instances[i] = inst
+	}
+
+	home.instancesMu.Lock()
+	home.instances = instances
+	home.instancesMu.Unlock()
+	home.groupTree = session.NewGroupTree(instances)
+	home.rebuildFlatItems()
+
+	return home
+}
+
 func TestHomeView_StaysWithinBoundsWhileNavigating(t *testing.T) {
 	home := NewHome()
 	home.width = 200

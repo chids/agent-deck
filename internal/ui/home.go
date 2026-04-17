@@ -5128,26 +5128,28 @@ func (h *Home) handleMainKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return h, nil
 
 	case "up", "k":
-		if h.cursor > 0 {
-			h.cursor--
-			h.syncViewport()
-			h.markNavigationActivity()
-			// PERFORMANCE: Debounced preview fetch - waits 150ms for navigation to settle
-			// This prevents spawning tmux subprocess on every keystroke
-			return h, h.fetchSelectedPreview()
+		n := len(h.flatItems)
+		if n == 0 {
+			return h, nil
 		}
-		return h, nil
+		h.cursor = (h.cursor - 1 + n) % n
+		h.syncViewport()
+		h.markNavigationActivity()
+		// PERFORMANCE: Debounced preview fetch - waits 150ms for navigation to settle
+		// This prevents spawning tmux subprocess on every keystroke
+		return h, h.fetchSelectedPreview()
 
 	case "down", "j":
-		if h.cursor < len(h.flatItems)-1 {
-			h.cursor++
-			h.syncViewport()
-			h.markNavigationActivity()
-			// PERFORMANCE: Debounced preview fetch - waits 150ms for navigation to settle
-			// This prevents spawning tmux subprocess on every keystroke
-			return h, h.fetchSelectedPreview()
+		n := len(h.flatItems)
+		if n == 0 {
+			return h, nil
 		}
-		return h, nil
+		h.cursor = (h.cursor + 1) % n
+		h.syncViewport()
+		h.markNavigationActivity()
+		// PERFORMANCE: Debounced preview fetch - waits 150ms for navigation to settle
+		// This prevents spawning tmux subprocess on every keystroke
+		return h, h.fetchSelectedPreview()
 
 		// Vi-style pagination (#38) - half/full page scrolling
 	case "ctrl+u": // Half page up
